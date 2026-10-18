@@ -1,0 +1,20 @@
+# build output
+*.o
+*.ppu
+*.a
+*.exe
+*.dcu
+*.res
+*.local
+*.identcache
+*.dsk
+*.stat
+__history/
+__recovery/
+Win32/
+Win64/
+lib/
+backup/
+tests/ChaChaTests
+bench/ChaChaBench
+tests/vectors/.*.json
