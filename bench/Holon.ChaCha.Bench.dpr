@@ -110,6 +110,12 @@ begin
   Bench('ChaCha20-Poly1305 seal (16 KiB)', RunAEAD, BUF_SIZE);
   Bench('Random GetBytes (16 KiB)', RunRngBulk, BUF_SIZE);
   Bench('Random NextUInt32 x1024', RunRngSmall, 4096);
-  RngObj.ForkDetection := False;
-  Bench('  ... without fork detection', RunRngSmall, 4096);
+  if RngObj.ForkProtection = fpWipeOnFork then
+    WriteLn('  (fork protection: MADV_WIPEONFORK)')
+  else
+  begin
+    WriteLn('  (fork protection: getpid per call)');
+    RngObj.ForkDetection := False;
+    Bench('  ... without fork detection', RunRngSmall, 4096);
+  end;
 end.

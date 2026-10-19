@@ -88,7 +88,11 @@ ReleaseThreadRandom;
 ```
 
 Instances are not thread-safe; give each thread its own (`ThreadRandom` does
-this). `TChaChaRandom.CreateDeterministic(Seed)` produces a reproducible
+this). Forked children never repeat the parent's output. On Linux and Android
+the generator's state sits on a `MADV_WIPEONFORK` page, which the kernel
+zeroes in the child, so the check is free and the child never sees the
+parent's key. Other POSIX systems compare `getpid()` on each call. The
+`ForkProtection` property reports which method is in use. `TChaChaRandom.CreateDeterministic(Seed)` produces a reproducible
 stream for tests and simulations.
 
 ## Building and testing

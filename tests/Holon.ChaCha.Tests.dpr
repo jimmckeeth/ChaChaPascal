@@ -776,35 +776,83 @@ end;
 
 {$IFDEF FPC}
 {$IFDEF UNIX}
-procedure TestFork;
+type
+  TBlock32 = array[0..31] of Byte;
+  TChildAction = (caGetBytes, caAddEntropyThenGetBytes);
+
+{ Forks; the child performs Action on G and sends back 32 output bytes. }
+function ChildOutput(const G: IChaChaRandom; Action: TChildAction): TBlock32;
+const
+  Fixed: array[0..7] of Byte = (1, 2, 3, 4, 5, 6, 7, 8);
 var
-  G: IChaChaRandom;
   Fds: TFilDes;
   Pid: TPid;
-  Parent, Child: array[0..31] of Byte;
   Status: cint;
+  Buf: TBlock32;
 begin
-  WriteLn('Fork detection');
-  G := TChaChaRandom.Create(TestEntropy);
-  G.GetBytes(Parent, 8); // leave buffered bytes behind that a child could repeat
+  FillChar(Result, SizeOf(Result), 0);
   if FpPipe(Fds) <> 0 then
-  begin
-    Check(False, 'pipe');
     Exit;
-  end;
   Pid := FpFork;
   if Pid = 0 then
   begin
-    G.GetBytes(Child, 32);
-    FpWrite(Fds[1], Child, 32);
+    if Action = caAddEntropyThenGetBytes then
+      G.AddEntropy(Fixed, SizeOf(Fixed));
+    G.GetBytes(Buf, SizeOf(Buf));
+    FpWrite(Fds[1], Buf, SizeOf(Buf));
     FpExit(0);
   end;
-  G.GetBytes(Parent, 32);
-  FpRead(Fds[0], Child, 32);
+  FpRead(Fds[0], Result, SizeOf(Result));
   FpWaitPid(Pid, @Status, 0);
   FpClose(Fds[0]);
   FpClose(Fds[1]);
-  Check(not CompareMem(@Parent[0], @Child[0], 32), 'child reseeds after fork');
+end;
+
+procedure TestFork;
+var
+  Obj: TChaChaRandom;
+  G: IChaChaRandom;
+  Parent, Child, Child2: TBlock32;
+  Seed: TChaChaSeed;
+begin
+  WriteLn('Fork protection');
+  Obj := TChaChaRandom.Create(TestEntropy);
+  G := Obj;
+{$IF defined(LINUX) and not defined(HOLON_CHACHA_NO_WIPEONFORK)}
+  Check(Obj.ForkProtection = fpWipeOnFork, 'Linux uses MADV_WIPEONFORK');
+{$ELSE}
+  Check(Obj.ForkProtection = fpProcessId, 'getpid fallback in use');
+{$IFEND}
+
+  G.GetBytes(Parent, 8); // leave buffered bytes behind that a child could repeat
+  Child := ChildOutput(G, caGetBytes);
+  Child2 := ChildOutput(G, caGetBytes);
+  G.GetBytes(Parent, 32);
+  Check(not CompareMem(@Parent[0], @Child[0], 32), 'child does not repeat the parent');
+  Check(not CompareMem(@Child[0], @Child2[0], 32), 'children do not repeat each other');
+
+  // Mixing caller data into a wiped (all-zero) key must not make the
+  // child's output a function of that data alone.
+  Child := ChildOutput(G, caAddEntropyThenGetBytes);
+  Child2 := ChildOutput(G, caAddEntropyThenGetBytes);
+  Check(not CompareMem(@Child[0], @Child2[0], 32), 'AddEntropy in a child is not predictable');
+
+  if Obj.ForkProtection = fpWipeOnFork then
+  begin
+    // Wipe-on-fork protects even with the getpid check switched off.
+    Obj.ForkDetection := False;
+    Child := ChildOutput(G, caGetBytes);
+    G.GetBytes(Parent, 32);
+    Check(not CompareMem(@Parent[0], @Child[0], 32), 'wipe-on-fork works without getpid');
+  end;
+
+  // Deterministic generators deliberately continue the parent's stream.
+  FillChar(Seed, SizeOf(Seed), 9);
+  G := TChaChaRandom.CreateDeterministic(Seed);
+  G.GetBytes(Parent, 8);
+  Child := ChildOutput(G, caGetBytes);
+  G.GetBytes(Parent, 32);
+  Check(CompareMem(@Parent[0], @Child[0], 32), 'deterministic generator ignores fork');
 end;
 {$ENDIF}
 {$ENDIF}

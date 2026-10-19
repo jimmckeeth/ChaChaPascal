@@ -15,14 +15,26 @@ unit Holon.ChaCha.Random;
     * Requests larger than the buffer are generated straight into the
       caller's memory: block 0 becomes the next key, blocks 1.. are output.
     * Fresh OS entropy is mixed into K every RESEED_INTERVAL bytes, on
-      Reseed, and (POSIX) when a fork is detected.
+      Reseed, and in a forked child.
+
+  Fork safety. A forked child must never repeat its parent's output.
+    * Linux and Android (kernel 4.14+): the key and buffer live on their own
+      page, marked MADV_WIPEONFORK. The kernel gives the child a zeroed page,
+      so the check is a single memory read, and the child never holds the
+      parent's key. The page is also excluded from core dumps and, where the
+      memlock limit allows, locked out of swap.
+    * Other POSIX systems, or Linux kernels that refuse the advice: getpid()
+      is compared on every call (see ForkDetection).
+    * Windows has no fork.
+  ForkProtection reports which mechanism an instance uses.
+  Define HOLON_CHACHA_NO_WIPEONFORK to force the getpid() fallback.
 
   Instances are NOT thread-safe. Give each thread its own instance, or use
   ThreadRandom, which lazily creates one per thread.
 
   Entropy comes from a TChaChaEntropyProc. Assign DefaultEntropySource once
-  at start-up (for example from your OS seeding library); instances created
-  without an explicit source use it. }
+  at start-up, or add Holon.ChaCha.Random.CSRNG to a Delphi project;
+  instances created without an explicit source use it. }
 
 {$I Holon.ChaCha.inc}
 
@@ -44,6 +56,21 @@ type
 
   TChaChaSeed = array[0..RANDOM_SEED_SIZE - 1] of Byte;
 
+  { How an instance notices that it is running in a forked child. }
+  TForkProtection = (
+    fpNone,        // not needed (Windows) or not wanted (deterministic mode)
+    fpProcessId,   // getpid() on every call, while ForkDetection is True
+    fpWipeOnFork); // kernel zeroes the state page in the child
+
+  { Everything secret lives here, so it can sit on its own page. }
+  TRandomSecrets = record
+    Key: TChaChaKey;
+    Avail: Integer;      // unread bytes at the end of Buffer
+    Seeded: Cardinal;    // SEEDED_MARK while valid; 0 in a wiped child
+    Buffer: array[0..RANDOM_BUFFER_SIZE - 1] of Byte;
+  end;
+  PRandomSecrets = ^TRandomSecrets;
+
   IChaChaRandom = interface
     ['{A0E8CF9F-4C69-4B73-9909-47825343CB5D}']
     procedure GetBytes(var Buffer; Count: NativeUInt); overload;
@@ -64,34 +91,31 @@ type
 
   TChaChaRandom = class(TInterfacedObject, IChaChaRandom)
   private
-    FKey: TChaChaKey;
-    FBuffer: array[0..RANDOM_BUFFER_SIZE - 1] of Byte;
-    FAvail: Integer;                // unread bytes at the end of FBuffer
+    FS: PRandomSecrets;
+    FMapped: Boolean;               // FS is an mmap'd page, not heap memory
+    FProtection: TForkProtection;
     FDoubleRounds: Integer;
     FEntropy: TChaChaEntropyProc;
     FDeterministic: Boolean;
     FSinceReseed: UInt64;
     FForkDetection: Boolean;
-{$IFDEF UNIX}
     FPid: Integer;
-{$ELSE}
-  {$IFDEF POSIX}
-    FPid: Integer;
-  {$ENDIF}
-{$ENDIF}
+    procedure AllocateSecrets(WantWipeOnFork: Boolean);
     procedure InitKeyState(out State: TChaChaState);
     procedure Refill;
     procedure GenerateDirect(Dst: PByte; Len: NativeUInt);
     procedure MixIntoKey(Data: PByte; Len: NativeUInt);
-    procedure CheckHealth;
-    procedure RecordPid;
+    procedure SeedFresh;
+    procedure CheckHealth; {$IFDEF FPC}inline;{$ENDIF}
+    procedure ForkCheckSlow;
   public
     { Seeded from DefaultEntropySource (raises if none is assigned). }
     constructor Create(Rounds: TChaChaRounds = crChaCha20); overload;
     { Seeded from the given source. }
     constructor Create(Entropy: TChaChaEntropyProc; Rounds: TChaChaRounds = crChaCha20); overload;
-    { Reproducible stream from a fixed seed: never reseeds and ignores forks.
-      For tests and simulations only - not for secrets. }
+    { Reproducible stream from a fixed seed: never reseeds and ignores forks
+      (a child continues the parent's stream). For tests and simulations
+      only - not for secrets. }
     constructor CreateDeterministic(const Seed: TChaChaSeed;
       Rounds: TChaChaRounds = crChaCha20);
     destructor Destroy; override;
@@ -106,9 +130,11 @@ type
     procedure Reseed;
     procedure AddEntropy(const Data; Count: NativeUInt);
 
-    { POSIX only: compare the process id on every call and reseed in a forked
-      child. Costs one getpid() per call; enabled by default. }
+    { Only consulted when ForkProtection = fpProcessId: compare the process
+      id on every call and reseed in a forked child. Costs one getpid() per
+      call; enabled by default. Wipe-on-fork protection cannot be disabled. }
     property ForkDetection: Boolean read FForkDetection write FForkDetection;
+    property ForkProtection: TForkProtection read FProtection;
   end;
 
 var
@@ -124,17 +150,100 @@ procedure ReleaseThreadRandom;
 
 implementation
 
+{$IFNDEF HOLON_CHACHA_NO_WIPEONFORK}
+  {$IF defined(LINUX) or defined(ANDROID)}
+    {$DEFINE HOLON_CHACHA_WIPEONFORK}
+  {$IFEND}
+{$ENDIF}
+
 {$IFDEF FPC}
   {$IFDEF UNIX}
 uses
-  BaseUnix;
+  BaseUnix{$IFDEF HOLON_CHACHA_WIPEONFORK}, Syscall{$ENDIF};
+    {$DEFINE HOLON_CHACHA_HAS_PID}
   {$ENDIF}
 {$ELSE}
   {$IFDEF POSIX}
 uses
-  Posix.Unistd;
+  Posix.Base, Posix.Unistd, Posix.SysMman;
+    {$DEFINE HOLON_CHACHA_HAS_PID}
   {$ENDIF}
 {$ENDIF}
+
+const
+  SEEDED_MARK = $5EEDED01;
+
+{ ---- page allocation (Linux / Android) ---- }
+
+{$IFDEF HOLON_CHACHA_WIPEONFORK}
+const
+  MADV_DONTDUMP = 16;
+  MADV_WIPEONFORK = 18;
+  // A multiple of 4 KiB; on 16 KiB-page systems mmap still returns a whole
+  // page of its own, and madvise rounds the length up to it.
+  SECRETS_MAP_SIZE = ((SizeOf(TRandomSecrets) + 4095) div 4096) * 4096;
+
+  {$IFNDEF FPC}
+    {$WARN SYMBOL_PLATFORM OFF}
+function libc_madvise(Addr: Pointer; Len: NativeUInt; Advice: Integer): Integer; cdecl;
+  external libc name _PU + 'madvise';
+  {$ENDIF}
+
+function MapSecretsPage: Pointer;
+begin
+{$IFDEF FPC}
+  Result := Fpmmap(nil, SECRETS_MAP_SIZE, PROT_READ or PROT_WRITE,
+    MAP_PRIVATE or MAP_ANONYMOUS, -1, 0);
+{$ELSE}
+  Result := mmap(nil, SECRETS_MAP_SIZE, PROT_READ or PROT_WRITE,
+    MAP_PRIVATE or MAP_ANONYMOUS, -1, 0);
+{$ENDIF}
+  if Result = MAP_FAILED then
+    Result := nil;
+end;
+
+function AdvisePage(P: Pointer; Advice: Integer): Boolean;
+begin
+{$IFDEF FPC}
+  Result := do_syscall(syscall_nr_madvise, TSysParam(P), TSysParam(SECRETS_MAP_SIZE),
+    TSysParam(Advice)) = 0;
+{$ELSE}
+  Result := libc_madvise(P, SECRETS_MAP_SIZE, Advice) = 0;
+{$ENDIF}
+end;
+
+procedure LockPage(P: Pointer);
+begin
+  // Best effort: RLIMIT_MEMLOCK is often only 64 KiB, so failure is normal.
+{$IFDEF FPC}
+  do_syscall(syscall_nr_mlock, TSysParam(P), TSysParam(SECRETS_MAP_SIZE));
+{$ELSE}
+  mlock(P, SECRETS_MAP_SIZE);
+{$ENDIF}
+end;
+
+procedure UnmapSecretsPage(P: Pointer);
+begin
+{$IFDEF FPC}
+  Fpmunmap(P, SECRETS_MAP_SIZE);
+{$ELSE}
+  munmap(P, SECRETS_MAP_SIZE);
+{$ENDIF}
+end;
+{$ENDIF}
+
+function CurrentPid: Integer;
+begin
+{$IFDEF HOLON_CHACHA_HAS_PID}
+  {$IFDEF FPC}
+  Result := FpGetpid;
+  {$ELSE}
+  Result := getpid;
+  {$ENDIF}
+{$ELSE}
+  Result := 0;
+{$ENDIF}
+end;
 
 { TChaChaRandom }
 
@@ -144,8 +253,6 @@ begin
 end;
 
 constructor TChaChaRandom.Create(Entropy: TChaChaEntropyProc; Rounds: TChaChaRounds);
-var
-  Seed: TChaChaSeed;
 begin
   inherited Create;
   if not Assigned(Entropy) then
@@ -154,10 +261,8 @@ begin
   FEntropy := Entropy;
   FDoubleRounds := ChaChaDoubleRounds(Rounds);
   FForkDetection := True;
-  FEntropy(Seed, SizeOf(Seed));
-  Move(Seed[0], FKey[0], SizeOf(FKey));
-  Wipe(Seed, SizeOf(Seed));
-  RecordPid;
+  AllocateSecrets(True);
+  SeedFresh;
 end;
 
 constructor TChaChaRandom.CreateDeterministic(const Seed: TChaChaSeed; Rounds: TChaChaRounds);
@@ -165,28 +270,66 @@ begin
   inherited Create;
   FDeterministic := True;
   FDoubleRounds := ChaChaDoubleRounds(Rounds);
-  Move(Seed[0], FKey[0], SizeOf(FKey));
+  AllocateSecrets(False);
+  Move(Seed[0], FS^.Key[0], SizeOf(FS^.Key));
+  FS^.Seeded := SEEDED_MARK;
 end;
 
 destructor TChaChaRandom.Destroy;
 begin
-  Wipe(FKey, SizeOf(FKey));
-  Wipe(FBuffer, SizeOf(FBuffer));
-  FAvail := 0;
+  if FS <> nil then
+  begin
+    Wipe(FS^, SizeOf(TRandomSecrets));
+{$IFDEF HOLON_CHACHA_WIPEONFORK}
+    if FMapped then
+      UnmapSecretsPage(FS)
+    else
+{$ENDIF}
+      FreeMem(FS);
+    FS := nil;
+  end;
   inherited;
 end;
 
-procedure TChaChaRandom.RecordPid;
+procedure TChaChaRandom.AllocateSecrets(WantWipeOnFork: Boolean);
 begin
-{$IFDEF FPC}
-  {$IFDEF UNIX}
-  FPid := FpGetpid;
-  {$ENDIF}
-{$ELSE}
-  {$IFDEF POSIX}
-  FPid := getpid;
-  {$ENDIF}
+  FS := nil;
+  FMapped := False;
+  FProtection := fpNone;
+{$IFDEF HOLON_CHACHA_WIPEONFORK}
+  if WantWipeOnFork then
+  begin
+    FS := MapSecretsPage;
+    if FS <> nil then
+    begin
+      FMapped := True;
+      if AdvisePage(FS, MADV_WIPEONFORK) then
+        FProtection := fpWipeOnFork;
+      AdvisePage(FS, MADV_DONTDUMP);
+      LockPage(FS);
+    end;
+  end;
 {$ENDIF}
+  if FS = nil then
+    FS := AllocMem(SizeOf(TRandomSecrets));
+{$IFDEF HOLON_CHACHA_HAS_PID}
+  if WantWipeOnFork and (FProtection = fpNone) then
+    FProtection := fpProcessId;
+{$ENDIF}
+end;
+
+procedure TChaChaRandom.SeedFresh;
+var
+  Seed: TChaChaSeed;
+begin
+  FEntropy(Seed, SizeOf(Seed));
+  Move(Seed[0], FS^.Key[0], SizeOf(FS^.Key));
+  Wipe(Seed, SizeOf(Seed));
+  Wipe(FS^.Buffer, SizeOf(FS^.Buffer));
+  FS^.Avail := 0;
+  FS^.Seeded := SEEDED_MARK;
+  FSinceReseed := 0;
+  FPid := CurrentPid;
 end;
 
 procedure TChaChaRandom.InitKeyState(out State: TChaChaState);
@@ -194,7 +337,7 @@ var
   Zero: UInt64;
 begin
   Zero := 0;
-  ChaChaInitState(State, @FKey[0], CHACHA_KEY_SIZE, @Zero, CHACHA_NONCE_SIZE_ORIGINAL, 0);
+  ChaChaInitState(State, @FS^.Key[0], CHACHA_KEY_SIZE, @Zero, CHACHA_NONCE_SIZE_ORIGINAL, 0);
 end;
 
 procedure TChaChaRandom.MixIntoKey(Data: PByte; Len: NativeUInt);
@@ -215,14 +358,14 @@ begin
       Chunk := CHACHA_KEY_SIZE;
     for i := 0 to Integer(Chunk) - 1 do
       Block[i] := Block[i] xor Data[i];
-    Move(Block[0], FKey[0], CHACHA_KEY_SIZE);
+    Move(Block[0], FS^.Key[0], CHACHA_KEY_SIZE);
     Inc(Data, Chunk);
     Dec(Len, Chunk);
   until Len = 0;
   Wipe(Block, SizeOf(Block));
   Wipe(State, SizeOf(State));
-  Wipe(FBuffer, SizeOf(FBuffer));
-  FAvail := 0;
+  Wipe(FS^.Buffer, SizeOf(FS^.Buffer));
+  FS^.Avail := 0;
 end;
 
 procedure TChaChaRandom.Reseed;
@@ -231,36 +374,49 @@ var
 begin
   if FDeterministic or not Assigned(FEntropy) then
     Exit;
+  if FS^.Seeded <> SEEDED_MARK then
+  begin
+    SeedFresh;
+    Exit;
+  end;
   FEntropy(Seed, SizeOf(Seed));
   MixIntoKey(@Seed[0], SizeOf(Seed));
   Wipe(Seed, SizeOf(Seed));
   FSinceReseed := 0;
-  RecordPid;
+  FPid := CurrentPid;
 end;
 
 procedure TChaChaRandom.AddEntropy(const Data; Count: NativeUInt);
 begin
+  CheckHealth;
   if Count > 0 then
     MixIntoKey(@Data, Count);
 end;
 
-procedure TChaChaRandom.CheckHealth;
+procedure TChaChaRandom.ForkCheckSlow;
 begin
   if FDeterministic then
     Exit;
-{$IFDEF FPC}
-  {$IFDEF UNIX}
-  if FForkDetection and (FpGetpid <> FPid) then
-    Reseed;
-  {$ENDIF}
-{$ELSE}
-  {$IFDEF POSIX}
-  if FForkDetection and (getpid <> FPid) then
-    Reseed;
-  {$ENDIF}
-{$ENDIF}
+  case FProtection of
+    fpWipeOnFork:
+      // The kernel zeroed the page: we are a forked child.
+      if FS^.Seeded <> SEEDED_MARK then
+        SeedFresh;
+    fpProcessId:
+      if FForkDetection and (CurrentPid <> FPid) then
+        Reseed;
+  end;
   if FSinceReseed >= RANDOM_RESEED_INTERVAL then
     Reseed;
+end;
+
+procedure TChaChaRandom.CheckHealth;
+begin
+  // Fast path: wipe-on-fork page intact and no reseed due.
+  if (FProtection = fpWipeOnFork) and (FS^.Seeded = SEEDED_MARK) and
+    (FSinceReseed < RANDOM_RESEED_INTERVAL) then
+    Exit;
+  ForkCheckSlow;
 end;
 
 procedure TChaChaRandom.Refill;
@@ -268,11 +424,11 @@ var
   State: TChaChaState;
 begin
   InitKeyState(State);
-  ChaChaBlocks(State, FDoubleRounds, nil, @FBuffer[0], RANDOM_BUFFER_BLOCKS);
+  ChaChaBlocks(State, FDoubleRounds, nil, @FS^.Buffer[0], RANDOM_BUFFER_BLOCKS);
   Wipe(State, SizeOf(State));
-  Move(FBuffer[0], FKey[0], CHACHA_KEY_SIZE);
-  Wipe(FBuffer[0], CHACHA_KEY_SIZE);
-  FAvail := RANDOM_BUFFER_SIZE - CHACHA_KEY_SIZE;
+  Move(FS^.Buffer[0], FS^.Key[0], CHACHA_KEY_SIZE);
+  Wipe(FS^.Buffer[0], CHACHA_KEY_SIZE);
+  FS^.Avail := RANDOM_BUFFER_SIZE - CHACHA_KEY_SIZE;
 end;
 
 procedure TChaChaRandom.GenerateDirect(Dst: PByte; Len: NativeUInt);
@@ -284,7 +440,7 @@ begin
   ChaChaBlocks(State, FDoubleRounds, nil, @Block0[0], 1);
   // State now sits at counter 1: the caller's bytes never overlap the next key.
   ChaChaXorStream(State, FDoubleRounds, nil, Dst, Len);
-  Move(Block0[0], FKey[0], CHACHA_KEY_SIZE);
+  Move(Block0[0], FS^.Key[0], CHACHA_KEY_SIZE);
   Wipe(Block0, SizeOf(Block0));
   Wipe(State, SizeOf(State));
 end;
@@ -304,13 +460,13 @@ begin
   if Count > NativeUInt(RANDOM_BUFFER_SIZE - CHACHA_KEY_SIZE) then
   begin
     // Large request: use what is buffered, then generate in place.
-    n := NativeUInt(FAvail);
+    n := NativeUInt(FS^.Avail);
     if n > 0 then
     begin
-      Src := @FBuffer[RANDOM_BUFFER_SIZE - FAvail];
+      Src := @FS^.Buffer[RANDOM_BUFFER_SIZE - FS^.Avail];
       Move(Src^, Dst^, n);
       Wipe(Src^, n);
-      FAvail := 0;
+      FS^.Avail := 0;
       Inc(Dst, n);
       Dec(Count, n);
     end;
@@ -320,15 +476,15 @@ begin
 
   while Count > 0 do
   begin
-    if FAvail = 0 then
+    if FS^.Avail = 0 then
       Refill;
-    n := NativeUInt(FAvail);
+    n := NativeUInt(FS^.Avail);
     if n > Count then
       n := Count;
-    Src := @FBuffer[RANDOM_BUFFER_SIZE - FAvail];
+    Src := @FS^.Buffer[RANDOM_BUFFER_SIZE - FS^.Avail];
     Move(Src^, Dst^, n);
     Wipe(Src^, n);
-    Dec(FAvail, Integer(n));
+    Dec(FS^.Avail, Integer(n));
     Inc(Dst, n);
     Dec(Count, n);
   end;

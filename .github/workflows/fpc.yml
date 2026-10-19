@@ -17,6 +17,9 @@ jobs:
       - name: Test (portable byte-wise path)
         working-directory: tests
         run: fpc -O3 -dHOLON_CHACHA_PORTABLE -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests
+      - name: Test (getpid fork-detection fallback)
+        working-directory: tests
+        run: fpc -O3 -dHOLON_CHACHA_NO_WIPEONFORK -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests
       - name: Test (debug, heap trace)
         working-directory: tests
         run: fpc -gh -gl -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests 2>&1 | tee out.txt && grep -q "0 unfreed memory blocks" out.txt

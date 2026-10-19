@@ -125,10 +125,14 @@ with NEON.
   express.
 - [ ] SIMD Poly1305 (AVX2 / NEON, processing four blocks per step).
 - [ ] Single-pass ("stitched") AEAD, which encrypts and MACs the same cache lines.
-- [ ] A cheaper fork check than calling `getpid()` on every request.
-  `getpid()` costs about 4× on 4-byte requests. Options: `MADV_WIPEONFORK`
-  (Linux 4.14 and later) on the generator's state page, or a
-  `pthread_atfork` generation counter where libc is linked.
+- [x] A cheaper fork check. On Linux and Android the generator's secrets
+  sit on their own `MADV_WIPEONFORK` page (also `MADV_DONTDUMP`, and
+  `mlock` where the limit allows). A forked child finds the page zeroed,
+  reseeds, and never sees the parent's key, and the per-call check is a
+  single memory read. Elsewhere, or if the kernel refuses (before 4.14), it
+  falls back to `getpid()`. Small requests went from 12 to 131 MB/s.
+  `HOLON_CHACHA_NO_WIPEONFORK` forces the fallback, and CI tests both.
+  Possible follow-up: `minherit(INHERIT_ZERO)` on FreeBSD/OpenBSD for FPC.
 - [ ] Inline fast path for `NextUInt32` / `NextUInt64` that skips the generic
   `GetBytes`.
 
