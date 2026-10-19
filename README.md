@@ -18,20 +18,23 @@ ChaCha was designed by Daniel J. Bernstein (<https://cr.yp.to/chacha.html>).
 
 | Unit | Contents |
 |---|---|
-| `ChaCha.Core` | Permutation, state setup, HChaCha, kernel registry, `Burn`, `ConstantTimeEqual` |
-| `ChaCha.Cipher` | `TChaChaCipher` / `IChaChaCipher`: original, IETF and XChaCha layouts; 8, 12 or 20 rounds; seekable |
-| `ChaCha.Poly1305` | `TPoly1305` / `IPoly1305`, plus record API |
-| `ChaCha.AEAD` | `TChaChaAEAD` / `IChaChaAEAD`: ChaCha20-Poly1305 (RFC 8439) and XChaCha20-Poly1305 |
-| `ChaCha.Random` | `TChaChaRandom` / `IChaChaRandom`: fast-key-erasure CSPRNG, plus `ThreadRandom` |
+| `Holon.ChaCha` | Permutation, state setup, HChaCha, kernel registry, `Wipe`, `ConstantTimeEqual` |
+| `Holon.ChaCha.Cipher` | `TChaChaCipher` / `IChaChaCipher`: original, IETF and XChaCha layouts; 8, 12 or 20 rounds; seekable |
+| `Holon.Poly1305` | `TPoly1305` / `IPoly1305`, plus record API |
+| `Holon.ChaCha.AEAD` | `TChaChaAEAD` / `IChaChaAEAD`: ChaCha20-Poly1305 (RFC 8439) and XChaCha20-Poly1305 |
+| `Holon.ChaCha.Random` | `TChaChaRandom` / `IChaChaRandom`: fast-key-erasure CSPRNG, plus `ThreadRandom` |
+| `Holon.ChaCha.Random.CSRNG` | Optional, Delphi only: seeds the RNG from [DelphiCSPRNG](https://github.com/jimmckeeth/DelphiCSPRNG)'s `Holon.CSRNG` |
 
-Add `src` to the unit search path. No other dependencies.
+Add `src` to the unit search path. The core units have no other dependencies
+and need Delphi XE2+ or FPC 3.2+. `Holon.ChaCha.Random.CSRNG` also needs
+`Holon.CSRNG` on the search path and Delphi 10.3+.
 
 ## Examples
 
 ### Authenticated encryption (use this for data)
 
 ```pascal
-uses ChaCha.AEAD, ChaCha.Random;
+uses Holon.ChaCha.AEAD, Holon.ChaCha.Random;
 
 var
   Aead: IChaChaAEAD;
@@ -52,7 +55,7 @@ key, so use a counter rather than random values. `EncryptDetached` and
 ### Raw stream cipher
 
 ```pascal
-uses ChaCha.Core, ChaCha.Cipher;
+uses Holon.ChaCha, Holon.ChaCha.Cipher;
 
 var
   C: IChaChaCipher;
@@ -70,10 +73,12 @@ authenticate the data some other way.
 ### Random numbers
 
 ```pascal
-uses ChaCha.Random;
+uses Holon.ChaCha.Random;
 
-// once, at start-up: plug in your OS seeding library
-ChaCha.Random.DefaultEntropySource := MyOsEntropy;  // procedure(var Buf; Count: Integer)
+// Delphi: add Holon.ChaCha.Random.CSRNG to the project and the OS generator
+// (BCryptGenRandom / getrandom / SecRandomCopyBytes) is used automatically.
+// Otherwise (e.g. FPC), assign a source once at start-up:
+Holon.ChaCha.Random.DefaultEntropySource := MyOsEntropy;  // procedure(var Buf; Count: Integer)
 
 // anywhere, from any thread (each thread gets its own generator)
 X := ThreadRandom.NextBelow(6) + 1;   // unbiased
@@ -90,14 +95,14 @@ stream for tests and simulations.
 
 ```
 cd tests
-fpc -O3 ChaChaTests.dpr && ./ChaChaTests       # FPC
-# Delphi: open tests/ChaChaTests.dpr, build, run (vectors/ next to the exe, or pass the path)
+fpc -O3 Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests       # FPC
+# Delphi: open tests/Holon.ChaCha.Tests.dpr, build, run (vectors/ next to the exe, or pass the path)
 
 cd bench
-fpc -O3 ChaChaBench.dpr && ./ChaChaBench
+fpc -O3 Holon.ChaCha.Bench.dpr && ./Holon.ChaCha.Bench
 ```
 
-Add `-dCHACHA_PORTABLE` to test the byte-wise path used on big-endian and
+Add `-dHOLON_CHACHA_PORTABLE` to test the byte-wise path used on big-endian and
 strict-alignment CPUs. Vectors are regenerated with `tools/gen_vectors.py`.
 
 ## Licence

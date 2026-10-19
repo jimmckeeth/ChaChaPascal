@@ -15,6 +15,6 @@ Win32/
 Win64/
 lib/
 backup/
-tests/ChaChaTests
-bench/ChaChaBench
+tests/Holon.ChaCha.Tests
+bench/Holon.ChaCha.Bench
 tests/vectors/.*.json

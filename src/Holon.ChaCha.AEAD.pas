@@ -1,4 +1,4 @@
-unit ChaCha.AEAD;
+unit Holon.ChaCha.AEAD;
 
 { ChaChaPascal - authenticated encryption.
 
@@ -12,12 +12,12 @@ unit ChaCha.AEAD;
   The round count is selectable for experimentation, but only the default
   (20 rounds) interoperates with other implementations. }
 
-{$I ChaCha.inc}
+{$I Holon.ChaCha.inc}
 
 interface
 
 uses
-  SysUtils, ChaCha.Core, ChaCha.Poly1305;
+  SysUtils, Holon.ChaCha, Holon.Poly1305;
 
 const
   AEAD_KEY_SIZE = CHACHA_KEY_SIZE;
@@ -127,7 +127,7 @@ begin
     raise EChaChaError.CreateFmt('AEAD key must be %d bytes, got %d', [AEAD_KEY_SIZE, Length(Key)]);
   Move(Key[0], K[0], AEAD_KEY_SIZE);
   Create(Variant, K, Rounds);
-  ChaCha.Core.Burn(K, SizeOf(K));
+  Wipe(K, SizeOf(K));
 end;
 
 constructor TChaChaAEAD.Create(Variant: TAEADVariant; const Key: TChaChaKey; Rounds: TChaChaRounds);
@@ -166,7 +166,7 @@ end;
 
 procedure TChaChaAEAD.Burn;
 begin
-  ChaCha.Core.Burn(FKey, SizeOf(FKey));
+  Wipe(FKey, SizeOf(FKey));
   FKeyed := False;
 end;
 
@@ -190,13 +190,13 @@ begin
     FillChar(Nonce12, 4, 0);
     Move(Nonce[HCHACHA_NONCE_SIZE], Nonce12[4], 8);
     ChaChaInitState(State, @SubKey[0], CHACHA_KEY_SIZE, @Nonce12[0], CHACHA_NONCE_SIZE_IETF, 0);
-    ChaCha.Core.Burn(SubKey, SizeOf(SubKey));
+    Wipe(SubKey, SizeOf(SubKey));
   end;
 
   // Block 0 yields the one-time Poly1305 key; State is left at counter 1.
   ChaChaBlocks(State, FDoubleRounds, nil, @Block0[0], 1);
   Poly1305Init(Mac, @Block0[0]);
-  ChaCha.Core.Burn(Block0, SizeOf(Block0));
+  Wipe(Block0, SizeOf(Block0));
 end;
 
 procedure TChaChaAEAD.ComputeTag(var Mac: TPoly1305State; AAD: PByte; AADLen: NativeUInt;
@@ -241,7 +241,7 @@ begin
   if Len > 0 then
     ChaChaXorStream(State, FDoubleRounds, Src, Dst, Len);
   ComputeTag(Mac, AAD, AADLen, Dst, Len, Tag);
-  ChaCha.Core.Burn(State, SizeOf(State));
+  Wipe(State, SizeOf(State));
 end;
 
 function TChaChaAEAD.DecryptDetached(Nonce: PByte; NonceLen: Integer; AAD: PByte;
@@ -258,8 +258,8 @@ begin
   Result := ConstantTimeEqual(@Expected[0], @Tag[0], AEAD_TAG_SIZE);
   if Result and (Len > 0) then
     ChaChaXorStream(State, FDoubleRounds, Src, Dst, Len);
-  ChaCha.Core.Burn(State, SizeOf(State));
-  ChaCha.Core.Burn(Expected, SizeOf(Expected));
+  Wipe(State, SizeOf(State));
+  Wipe(Expected, SizeOf(Expected));
 end;
 
 function TChaChaAEAD.Seal(const Nonce, Plaintext: TBytes): TBytes;

@@ -1,8 +1,8 @@
-program ChaChaTests;
+program Holon.ChaCha.Tests;
 
 { ChaChaPascal test runner. Builds with Delphi (XE2+) and FPC:
-    fpc -O3 -Fu../src -Fi../src ChaChaTests.dpr
-  Run:  ChaChaTests [vector-directory]
+    fpc -O3 Holon.ChaCha.Tests.dpr
+  Run:  Holon.ChaCha.Tests [vector-directory]
   The exit code is the number of failed checks (capped at 255). }
 
 {$IFDEF FPC}
@@ -20,11 +20,11 @@ uses
   {$ENDIF}
 {$ENDIF}
   SysUtils, Classes,
-  ChaCha.Core in '..\src\ChaCha.Core.pas',
-  ChaCha.Poly1305 in '..\src\ChaCha.Poly1305.pas',
-  ChaCha.Cipher in '..\src\ChaCha.Cipher.pas',
-  ChaCha.AEAD in '..\src\ChaCha.AEAD.pas',
-  ChaCha.Random in '..\src\ChaCha.Random.pas';
+  Holon.ChaCha in '..\src\Holon.ChaCha.pas',
+  Holon.Poly1305 in '..\src\Holon.Poly1305.pas',
+  Holon.ChaCha.Cipher in '..\src\Holon.ChaCha.Cipher.pas',
+  Holon.ChaCha.AEAD in '..\src\Holon.ChaCha.AEAD.pas',
+  Holon.ChaCha.Random in '..\src\Holon.ChaCha.Random.pas';
 
 var
   Passed, Failed: Integer;
@@ -861,6 +861,8 @@ begin
 end;
 
 begin
+  Passed := 0;
+  Failed := 0;
   RunAll;
   VectorDir := ''; // Halt skips finalisation of program globals
   if Failed > 255 then

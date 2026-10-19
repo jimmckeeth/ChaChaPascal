@@ -1,16 +1,16 @@
-unit ChaCha.Core;
+unit Holon.ChaCha;
 
 { ChaChaPascal - low-level ChaCha primitives.
 
   This unit holds the portable pure-Pascal permutation, state setup, HChaCha
-  and the kernel dispatch table. Higher-level units (ChaCha.Cipher,
-  ChaCha.AEAD, ChaCha.Random) only ever generate keystream through
+  and the kernel dispatch table. Higher-level units (Holon.ChaCha.Cipher,
+  Holon.ChaCha.AEAD, Holon.ChaCha.Random) only ever generate keystream through
   ChaChaBlocks, so a platform-specific kernel registered here accelerates
   every one of them.
 
   ChaCha was designed by Daniel J. Bernstein: https://cr.yp.to/chacha.html }
 
-{$I ChaCha.inc}
+{$I Holon.ChaCha.inc}
 
 interface
 
@@ -66,8 +66,8 @@ function ChaChaDoubleRounds(Rounds: TChaChaRounds): Integer; inline;
 function ChaChaRoundCount(Rounds: TChaChaRounds): Integer;
 
 function Rotl32(X: Cardinal; N: Byte): Cardinal; inline;
-function LoadLE32(P: PByte): Cardinal; {$IFDEF CHACHA_FAST_LE}inline;{$ENDIF}
-procedure StoreLE32(P: PByte; V: Cardinal); {$IFDEF CHACHA_FAST_LE}inline;{$ENDIF}
+function LoadLE32(P: PByte): Cardinal; {$IFDEF HOLON_CHACHA_FAST_LE}inline;{$ENDIF}
+procedure StoreLE32(P: PByte; V: Cardinal); {$IFDEF HOLON_CHACHA_FAST_LE}inline;{$ENDIF}
 
 { Fill State for the given key (16 or 32 bytes) and nonce (8 or 12 bytes).
   With an 8-byte nonce Counter is a 64-bit block counter (DJB layout); with a
@@ -104,7 +104,7 @@ function ChaChaSelectKernel(const Name: string): Boolean;
 function ChaChaActiveKernelName: string;
 
 { Utilities shared by the library. }
-procedure Burn(var Buffer; Count: NativeUInt);
+procedure Wipe(var Buffer; Count: NativeUInt);
 function ConstantTimeEqual(A, B: PByte; Len: NativeUInt): Boolean;
 
 implementation
@@ -139,7 +139,7 @@ end;
 
 function LoadLE32(P: PByte): Cardinal;
 begin
-{$IFDEF CHACHA_FAST_LE}
+{$IFDEF HOLON_CHACHA_FAST_LE}
   Result := PCardinal(P)^;
 {$ELSE}
   Result := Cardinal(P[0]) or (Cardinal(P[1]) shl 8) or (Cardinal(P[2]) shl 16) or
@@ -149,7 +149,7 @@ end;
 
 procedure StoreLE32(P: PByte; V: Cardinal);
 begin
-{$IFDEF CHACHA_FAST_LE}
+{$IFDEF HOLON_CHACHA_FAST_LE}
   PCardinal(P)^ := V;
 {$ELSE}
   P[0] := Byte(V);
@@ -231,7 +231,7 @@ begin
   x15 := LoadLE32(Nonce16 + 12);
   for i := 1 to DoubleRounds do
   begin
-    {$I ChaCha.DoubleRound.inc}
+    {$I Holon.ChaCha.DoubleRound.inc}
   end;
   // No feed-forward: output rows 0 and 3 of the permuted state.
   StoreLE32(SubKey, x0);
@@ -256,7 +256,7 @@ begin
   x12 := Input[12]; x13 := Input[13]; x14 := Input[14]; x15 := Input[15];
   for i := 1 to DoubleRounds do
   begin
-    {$I ChaCha.DoubleRound.inc}
+    {$I Holon.ChaCha.DoubleRound.inc}
   end;
   Output[0] := x0 + Input[0]; Output[1] := x1 + Input[1];
   Output[2] := x2 + Input[2]; Output[3] := x3 + Input[3];
@@ -283,7 +283,7 @@ begin
     x12 := State[12]; x13 := State[13]; x14 := State[14]; x15 := State[15];
     for i := 1 to DoubleRounds do
     begin
-      {$I ChaCha.DoubleRound.inc}
+      {$I Holon.ChaCha.DoubleRound.inc}
     end;
     K[0] := x0 + State[0]; K[1] := x1 + State[1];
     K[2] := x2 + State[2]; K[3] := x3 + State[3];
@@ -296,7 +296,7 @@ begin
 
     if Input = nil then
     begin
-{$IFDEF CHACHA_FAST_LE}
+{$IFDEF HOLON_CHACHA_FAST_LE}
       for i := 0 to 15 do
         PCardinal(Output)[i] := K[i];
 {$ELSE}
@@ -306,7 +306,7 @@ begin
     end
     else
     begin
-{$IFDEF CHACHA_FAST_LE}
+{$IFDEF HOLON_CHACHA_FAST_LE}
       for i := 0 to 15 do
         PCardinal(Output)[i] := PCardinal(Input)[i] xor K[i];
 {$ELSE}
@@ -322,7 +322,7 @@ begin
       State[13] := State[13] + 1;
     Dec(Blocks);
   end;
-  Burn(K, SizeOf(K));
+  Wipe(K, SizeOf(K));
 end;
 
 procedure ChaChaXorStream(var State: TChaChaState; DoubleRounds: Integer;
@@ -349,7 +349,7 @@ begin
     else
       for i := 0 to Integer(Len) - 1 do
         Dst[i] := Src[i] xor Tmp[i];
-    Burn(Tmp, SizeOf(Tmp));
+    Wipe(Tmp, SizeOf(Tmp));
   end;
 end;
 
@@ -405,7 +405,7 @@ end;
 
 { ---- utilities ---- }
 
-procedure Burn(var Buffer; Count: NativeUInt);
+procedure Wipe(var Buffer; Count: NativeUInt);
 begin
   // FillChar is an out-of-line RTL call that neither Delphi nor FPC removes
   // as a dead store, which is what key erasure needs.

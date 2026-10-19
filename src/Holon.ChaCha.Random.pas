@@ -1,4 +1,4 @@
-unit ChaCha.Random;
+unit Holon.ChaCha.Random;
 
 { ChaChaPascal - ChaCha-based cryptographically secure random generator.
 
@@ -24,12 +24,12 @@ unit ChaCha.Random;
   at start-up (for example from your OS seeding library); instances created
   without an explicit source use it. }
 
-{$I ChaCha.inc}
+{$I Holon.ChaCha.inc}
 
 interface
 
 uses
-  SysUtils, ChaCha.Core;
+  SysUtils, Holon.ChaCha;
 
 const
   RANDOM_BUFFER_BLOCKS = 16;                         // 1 KiB buffer
@@ -150,13 +150,13 @@ begin
   inherited Create;
   if not Assigned(Entropy) then
     raise EChaChaError.Create('TChaChaRandom: no entropy source. Assign ' +
-      'ChaCha.Random.DefaultEntropySource or pass one to the constructor.');
+      'Holon.ChaCha.Random.DefaultEntropySource or pass one to the constructor.');
   FEntropy := Entropy;
   FDoubleRounds := ChaChaDoubleRounds(Rounds);
   FForkDetection := True;
   FEntropy(Seed, SizeOf(Seed));
   Move(Seed[0], FKey[0], SizeOf(FKey));
-  Burn(Seed, SizeOf(Seed));
+  Wipe(Seed, SizeOf(Seed));
   RecordPid;
 end;
 
@@ -170,8 +170,8 @@ end;
 
 destructor TChaChaRandom.Destroy;
 begin
-  Burn(FKey, SizeOf(FKey));
-  Burn(FBuffer, SizeOf(FBuffer));
+  Wipe(FKey, SizeOf(FKey));
+  Wipe(FBuffer, SizeOf(FBuffer));
   FAvail := 0;
   inherited;
 end;
@@ -219,9 +219,9 @@ begin
     Inc(Data, Chunk);
     Dec(Len, Chunk);
   until Len = 0;
-  Burn(Block, SizeOf(Block));
-  Burn(State, SizeOf(State));
-  Burn(FBuffer, SizeOf(FBuffer));
+  Wipe(Block, SizeOf(Block));
+  Wipe(State, SizeOf(State));
+  Wipe(FBuffer, SizeOf(FBuffer));
   FAvail := 0;
 end;
 
@@ -233,7 +233,7 @@ begin
     Exit;
   FEntropy(Seed, SizeOf(Seed));
   MixIntoKey(@Seed[0], SizeOf(Seed));
-  Burn(Seed, SizeOf(Seed));
+  Wipe(Seed, SizeOf(Seed));
   FSinceReseed := 0;
   RecordPid;
 end;
@@ -269,9 +269,9 @@ var
 begin
   InitKeyState(State);
   ChaChaBlocks(State, FDoubleRounds, nil, @FBuffer[0], RANDOM_BUFFER_BLOCKS);
-  Burn(State, SizeOf(State));
+  Wipe(State, SizeOf(State));
   Move(FBuffer[0], FKey[0], CHACHA_KEY_SIZE);
-  Burn(FBuffer[0], CHACHA_KEY_SIZE);
+  Wipe(FBuffer[0], CHACHA_KEY_SIZE);
   FAvail := RANDOM_BUFFER_SIZE - CHACHA_KEY_SIZE;
 end;
 
@@ -285,8 +285,8 @@ begin
   // State now sits at counter 1: the caller's bytes never overlap the next key.
   ChaChaXorStream(State, FDoubleRounds, nil, Dst, Len);
   Move(Block0[0], FKey[0], CHACHA_KEY_SIZE);
-  Burn(Block0, SizeOf(Block0));
-  Burn(State, SizeOf(State));
+  Wipe(Block0, SizeOf(Block0));
+  Wipe(State, SizeOf(State));
 end;
 
 procedure TChaChaRandom.GetBytes(var Buffer; Count: NativeUInt);
@@ -309,7 +309,7 @@ begin
     begin
       Src := @FBuffer[RANDOM_BUFFER_SIZE - FAvail];
       Move(Src^, Dst^, n);
-      Burn(Src^, n);
+      Wipe(Src^, n);
       FAvail := 0;
       Inc(Dst, n);
       Dec(Count, n);
@@ -327,7 +327,7 @@ begin
       n := Count;
     Src := @FBuffer[RANDOM_BUFFER_SIZE - FAvail];
     Move(Src^, Dst^, n);
-    Burn(Src^, n);
+    Wipe(Src^, n);
     Dec(FAvail, Integer(n));
     Inc(Dst, n);
     Dec(Count, n);

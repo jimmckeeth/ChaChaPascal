@@ -26,12 +26,12 @@
 ## Architecture
 
 ```
-ChaCha.Core      permutation, state setup, HChaCha, kernel registry, LE helpers, Burn
+Holon.ChaCha      permutation, state setup, HChaCha, kernel registry, LE helpers, Wipe
    |                 ChaChaBlocks: TChaChaBlocksProc   <- the only thing SIMD replaces
-   +-- ChaCha.Cipher    TChaChaCipher / IChaChaCipher
-   +-- ChaCha.AEAD      TChaChaAEAD / IChaChaAEAD (uses ChaCha.Poly1305)
-   +-- ChaCha.Random    TChaChaRandom / IChaChaRandom, ThreadRandom
-ChaCha.Poly1305  Poly1305 record API + TPoly1305 / IPoly1305
+   +-- Holon.ChaCha.Cipher    TChaChaCipher / IChaChaCipher
+   +-- Holon.ChaCha.AEAD      TChaChaAEAD / IChaChaAEAD (uses Holon.Poly1305)
+   +-- Holon.ChaCha.Random    TChaChaRandom / IChaChaRandom, ThreadRandom
+Holon.Poly1305  Poly1305 record API + TPoly1305 / IPoly1305
                      Poly1305Blocks: TPoly1305BlocksProc <- replaceable too
 ```
 
@@ -52,7 +52,7 @@ kernel against the reference.
 - [x] ChaCha20-Poly1305 and XChaCha20-Poly1305 AEAD, which verify the tag before decrypting
 - [x] Fast-key-erasure CSPRNG: key rotation on every refill, served bytes wiped, periodic reseed, fork detection (POSIX), `AddEntropy`
 - [x] Per-thread instances (`ThreadRandom` / `ReleaseThreadRandom`)
-- [x] Byte-wise load/store path for big-endian and strict-alignment targets (`CHACHA_PORTABLE` forces it for testing)
+- [x] Byte-wise load/store path for big-endian and strict-alignment targets (`HOLON_CHACHA_PORTABLE` forces it for testing)
 - [x] Test vectors and test runner:
   - RFC 8439 (block function, keystream, encryption, Poly1305 A.3 edge cases)
   - draft-irtf-cfrg-xchacha-03 (HChaCha, XChaCha20)
@@ -79,15 +79,17 @@ Pure-Pascal baseline, FPC 3.2.2 `-O3`, x86-64 Xeon at 2.8 GHz:
 ### Phase 2: verify on Delphi
 
 The code is written to the XE2 language level, but this container cannot run
-Delphi. Phase 2 builds and runs `tests/ChaChaTests.dpr` and
-`bench/ChaChaBench.dpr` on:
+Delphi. Phase 2 builds and runs `tests/Holon.ChaCha.Tests.dpr` and
+`bench/Holon.ChaCha.Bench.dpr` on:
 
 - [ ] Win32 and Win64 (classic compiler). Check the code generated for
   `Rotl32`, since the classic compiler may not fuse the shift-or into a
   `rol`, and for `UInt64` multiplies on Win32 (Poly1305).
 - [ ] Linux64, macOS ARM64, iOS and Android (LLVM back ends). Check fork
   detection through `Posix.Unistd.getpid`.
-- [ ] Wire `DefaultEntropySource` to the existing OS seeding library.
+- [x] Wire `DefaultEntropySource` to the existing OS seeding library
+  (`Holon.ChaCha.Random.CSRNG`, using DelphiCSPRNG's `Holon.CSRNG`). Built
+  against stubs only so far; needs a Delphi build.
 - [ ] Add DUnitX/FPCUnit wrappers if the project wants IDE test integration;
   the plain runner stays the source of truth.
 
@@ -109,7 +111,7 @@ selected at start-up by CPU feature detection.
 - [ ] C-intrinsics reference kernels in `native/`, plus a script that builds
   the object files for each target triple (COFF, ELF, Mach-O).
 - [ ] CPUID-based selection on x86.
-- [ ] `CHACHA_PUREPASCAL` define to compile all native kernels out.
+- [ ] `HOLON_CHACHA_PUREPASCAL` define to compile all native kernels out.
 - [ ] Tests run every kernel. Wide kernels are already exercised by the
   1–40 block lengths and the near-carry counters in the kernel cross-check.
 

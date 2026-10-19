@@ -1,4 +1,4 @@
-unit ChaCha.Poly1305;
+unit Holon.Poly1305;
 
 { ChaChaPascal - Poly1305 one-time authenticator (RFC 8439 section 2.5).
 
@@ -8,14 +8,14 @@ unit ChaCha.Poly1305;
   lookups.
 
   A Poly1305 key must never be used for more than one message. In practice
-  use it through ChaCha.AEAD, which derives a fresh key per nonce. }
+  use it through Holon.ChaCha.AEAD, which derives a fresh key per nonce. }
 
-{$I ChaCha.inc}
+{$I Holon.ChaCha.inc}
 
 interface
 
 uses
-  SysUtils, ChaCha.Core;
+  SysUtils, Holon.ChaCha;
 
 const
   POLY1305_KEY_SIZE = 32;
@@ -270,7 +270,7 @@ begin
   StoreLE32(Tag + 8, h2);
   StoreLE32(Tag + 12, h3);
 
-  Burn(State, SizeOf(State));
+  Wipe(State, SizeOf(State));
 end;
 
 { TPoly1305 }
@@ -294,7 +294,7 @@ end;
 
 destructor TPoly1305.Destroy;
 begin
-  Burn(FState, SizeOf(FState));
+  Wipe(FState, SizeOf(FState));
   inherited;
 end;
 

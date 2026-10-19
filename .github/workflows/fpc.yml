@@ -13,13 +13,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y fp-compiler fp-units-base fp-units-fcl
       - name: Test (optimised)
         working-directory: tests
-        run: fpc -O3 ChaChaTests.dpr && ./ChaChaTests
+        run: fpc -O3 Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests
       - name: Test (portable byte-wise path)
         working-directory: tests
-        run: fpc -O3 -dCHACHA_PORTABLE -B ChaChaTests.dpr && ./ChaChaTests
+        run: fpc -O3 -dHOLON_CHACHA_PORTABLE -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests
       - name: Test (debug, heap trace)
         working-directory: tests
-        run: fpc -gh -gl -B ChaChaTests.dpr && ./ChaChaTests 2>&1 | tee out.txt && grep -q "0 unfreed memory blocks" out.txt
+        run: fpc -gh -gl -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests 2>&1 | tee out.txt && grep -q "0 unfreed memory blocks" out.txt
       - name: Benchmark
         working-directory: bench
-        run: fpc -O3 ChaChaBench.dpr && ./ChaChaBench
+        run: fpc -O3 Holon.ChaCha.Bench.dpr && ./Holon.ChaCha.Bench

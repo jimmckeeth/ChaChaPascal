@@ -136,7 +136,7 @@ def aead_encrypt(key, nonce, aad, pt, rounds=20):
 
 
 class FastKeyErasureRNG:
-    """Mirror of ChaCha.Random.TChaChaRandom in deterministic mode."""
+    """Mirror of Holon.ChaCha.Random.TChaChaRandom in deterministic mode."""
     BUF_BLOCKS = 16
     BUF = BUF_BLOCKS * 64
 

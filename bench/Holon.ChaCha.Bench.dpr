@@ -1,7 +1,7 @@
-program ChaChaBench;
+program Holon.ChaCha.Bench;
 
 { Throughput benchmark. Builds with Delphi (XE2+) and FPC:
-    fpc -O3 -Fu../src -Fi../src ChaChaBench.dpr
+    fpc -O3 Holon.ChaCha.Bench.dpr
   Optional argument: kernel name to select (see the list printed first). }
 
 {$IFDEF FPC}
@@ -11,11 +11,11 @@ program ChaChaBench;
 
 uses
   SysUtils,
-  ChaCha.Core in '..\src\ChaCha.Core.pas',
-  ChaCha.Poly1305 in '..\src\ChaCha.Poly1305.pas',
-  ChaCha.Cipher in '..\src\ChaCha.Cipher.pas',
-  ChaCha.AEAD in '..\src\ChaCha.AEAD.pas',
-  ChaCha.Random in '..\src\ChaCha.Random.pas';
+  Holon.ChaCha in '..\src\Holon.ChaCha.pas',
+  Holon.Poly1305 in '..\src\Holon.Poly1305.pas',
+  Holon.ChaCha.Cipher in '..\src\Holon.ChaCha.Cipher.pas',
+  Holon.ChaCha.AEAD in '..\src\Holon.ChaCha.AEAD.pas',
+  Holon.ChaCha.Random in '..\src\Holon.ChaCha.Random.pas';
 
 const
   BUF_SIZE = 16 * 1024;

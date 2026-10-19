@@ -1,4 +1,4 @@
-unit ChaCha.Cipher;
+unit Holon.ChaCha.Cipher;
 
 { ChaChaPascal - ChaCha stream cipher as a class with interface support.
 
@@ -13,15 +13,15 @@ unit ChaCha.Cipher;
                 nonces are safe with this variant.
 
   ChaCha on its own provides confidentiality only; anyone can flip
-  ciphertext bits undetected. Use ChaCha.AEAD unless you authenticate the
+  ciphertext bits undetected. Use Holon.ChaCha.AEAD unless you authenticate the
   data some other way. }
 
-{$I ChaCha.inc}
+{$I Holon.ChaCha.inc}
 
 interface
 
 uses
-  SysUtils, ChaCha.Core;
+  SysUtils, Holon.ChaCha;
 
 type
   TChaChaVariant = (cvOriginal, cvIETF, cvXChaCha);
@@ -186,10 +186,10 @@ end;
 
 procedure TChaChaCipher.Burn;
 begin
-  ChaCha.Core.Burn(FKey, SizeOf(FKey));
-  ChaCha.Core.Burn(FBase, SizeOf(FBase));
-  ChaCha.Core.Burn(FState, SizeOf(FState));
-  ChaCha.Core.Burn(FKS, SizeOf(FKS));
+  Wipe(FKey, SizeOf(FKey));
+  Wipe(FBase, SizeOf(FBase));
+  Wipe(FState, SizeOf(FState));
+  Wipe(FKS, SizeOf(FKS));
   FKSPos := CHACHA_BLOCK_SIZE;
   FKeyed := False;
 end;
@@ -234,7 +234,7 @@ begin
         HChaCha(@FKey[0], @Nonce, FDoubleRounds, @SubKey[0]);
         ChaChaInitState(FBase, @SubKey[0], CHACHA_KEY_SIZE, PByte(@Nonce) + HCHACHA_NONCE_SIZE,
           CHACHA_NONCE_SIZE_ORIGINAL, 0);
-        ChaCha.Core.Burn(SubKey, SizeOf(SubKey));
+        Wipe(SubKey, SizeOf(SubKey));
         FMaxBlocks := 0;
       end;
   end;
