@@ -1,0 +1,28 @@
+name: FPC tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Free Pascal
+        run: sudo apt-get update && sudo apt-get install -y fp-compiler fp-units-base fp-units-fcl
+      - name: Test (optimised)
+        working-directory: tests
+        run: fpc -O3 Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests
+      - name: Test (portable byte-wise path)
+        working-directory: tests
+        run: fpc -O3 -dHOLON_CHACHA_PORTABLE -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests
+      - name: Test (getpid fork-detection fallback)
+        working-directory: tests
+        run: fpc -O3 -dHOLON_CHACHA_NO_WIPEONFORK -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests
+      - name: Test (debug, heap trace)
+        working-directory: tests
+        run: fpc -gh -gl -B Holon.ChaCha.Tests.dpr && ./Holon.ChaCha.Tests 2>&1 | tee out.txt && grep -q "0 unfreed memory blocks" out.txt
+      - name: Benchmark
+        working-directory: bench
+        run: fpc -O3 Holon.ChaCha.Bench.dpr && ./Holon.ChaCha.Bench
