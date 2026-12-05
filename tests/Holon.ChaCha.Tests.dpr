@@ -869,6 +869,16 @@ begin
   WriteLn(Format('%-44s %6d checks', [Title, Passed + Failed - Before]));
 end;
 
+function DefaultVectorDir: string;
+var
+  ExePath, Candidate: string;
+begin
+  ExePath := ExtractFilePath(ParamStr(0));
+  // FPC build: exe sits in tests/, vectors/ is right next to it.
+  Candidate := ExePath + 'vectors';
+  if DirectoryExists(Candidate) then
+    Exit(Candidate);
+  // Delphi build: exe sits in bin\<Platform>\<Config>, vectors/ is under tests\.
   Candidate := ExePath + '..\..\..\tests\vectors';
   if DirectoryExists(Candidate) then
     Exit(Candidate);
