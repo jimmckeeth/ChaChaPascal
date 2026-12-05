@@ -1,4 +1,4 @@
-unit Holon.ChaCha;
+﻿unit Holon.ChaCha;
 
 { ChaChaPascal - low-level ChaCha primitives.
 

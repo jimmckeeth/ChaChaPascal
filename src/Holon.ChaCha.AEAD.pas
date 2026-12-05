@@ -1,4 +1,4 @@
-unit Holon.ChaCha.AEAD;
+﻿unit Holon.ChaCha.AEAD;
 
 { ChaChaPascal - authenticated encryption.
 

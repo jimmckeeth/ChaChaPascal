@@ -1,4 +1,4 @@
-unit Holon.ChaCha.Random;
+﻿unit Holon.ChaCha.Random;
 
 { ChaChaPascal - ChaCha-based cryptographically secure random generator.
 

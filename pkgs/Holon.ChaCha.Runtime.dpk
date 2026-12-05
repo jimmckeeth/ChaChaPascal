@@ -1,0 +1,43 @@
+package Holon.ChaCha.Runtime;
+
+{$R *.res}
+{$IFDEF IMPLICITBUILDING This IFDEF should not be used by users}
+{$ALIGN 8}
+{$ASSERTIONS ON}
+{$BOOLEVAL OFF}
+{$DEBUGINFO OFF}
+{$EXTENDEDSYNTAX ON}
+{$IMPORTEDDATA ON}
+{$IOCHECKS ON}
+{$LOCALSYMBOLS ON}
+{$LONGSTRINGS ON}
+{$OPENSTRINGS ON}
+{$OPTIMIZATION OFF}
+{$OVERFLOWCHECKS ON}
+{$RANGECHECKS ON}
+{$REFERENCEINFO ON}
+{$SAFEDIVIDE OFF}
+{$STACKFRAMES ON}
+{$TYPEDADDRESS OFF}
+{$VARSTRINGCHECKS ON}
+{$WRITEABLECONST OFF}
+{$MINENUMSIZE 1}
+{$IMAGEBASE $400000}
+{$DEFINE DEBUG}
+{$ENDIF IMPLICITBUILDING}
+{$DESCRIPTION 'Holon ChaCha/Salsa20 (CSPRNG, Hash, cipher)'}
+{$LIBSUFFIX AUTO}
+{$RUNONLY}
+{$IMPLICITBUILD ON}
+
+requires
+  rtl;
+
+contains
+  Holon.Poly1305 in '..\src\Holon.Poly1305.pas',
+  Holon.ChaCha.Random in '..\src\Holon.ChaCha.Random.pas',
+  Holon.ChaCha in '..\src\Holon.ChaCha.pas',
+  Holon.ChaCha.Cipher in '..\src\Holon.ChaCha.Cipher.pas',
+  Holon.ChaCha.AEAD in '..\src\Holon.ChaCha.AEAD.pas';
+
+end.

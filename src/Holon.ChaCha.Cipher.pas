@@ -1,4 +1,4 @@
-unit Holon.ChaCha.Cipher;
+﻿unit Holon.ChaCha.Cipher;
 
 { ChaChaPascal - ChaCha stream cipher as a class with interface support.
 

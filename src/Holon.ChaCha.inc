@@ -1,4 +1,4 @@
-{ ChaChaPascal - shared compiler configuration.
+﻿{ ChaChaPascal - shared compiler configuration.
   Included at the top of every unit (before the "unit" keyword is fine for
   FPC mode switches, but we include it after "unit X;" for Delphi). }
 

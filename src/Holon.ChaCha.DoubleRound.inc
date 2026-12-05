@@ -1,4 +1,4 @@
-// One ChaCha double round (column round + diagonal round) on the locals
+﻿// One ChaCha double round (column round + diagonal round) on the locals
 // x0..x15. Included inside the round loop of every Pascal kernel so the
 // permutation is written exactly once. The four quarter-rounds of each half
 // are interleaved step by step to expose instruction-level parallelism.

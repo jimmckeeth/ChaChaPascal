@@ -1,4 +1,4 @@
-program Holon.ChaCha.Tests;
+﻿program Holon.ChaCha.Tests;
 
 { ChaChaPascal test runner. Builds with Delphi (XE2+) and FPC:
     fpc -O3 Holon.ChaCha.Tests.dpr
@@ -14,17 +14,18 @@ program Holon.ChaCha.Tests;
 {$POINTERMATH ON}
 
 uses
-{$IFDEF FPC}
+  {$IFDEF FPC}
   {$IFDEF UNIX}
-  cthreads, BaseUnix, UnixType,
-  {$ENDIF}
-{$ENDIF}
-  SysUtils, Classes,
-  Holon.ChaCha in '..\src\Holon.ChaCha.pas',
-  Holon.Poly1305 in '..\src\Holon.Poly1305.pas',
-  Holon.ChaCha.Cipher in '..\src\Holon.ChaCha.Cipher.pas',
-  Holon.ChaCha.AEAD in '..\src\Holon.ChaCha.AEAD.pas',
-  Holon.ChaCha.Random in '..\src\Holon.ChaCha.Random.pas';
+  cthreads,
+  {$ENDIF }
+  {$ENDIF }
+  SysUtils,
+  Classes,
+  Holon.ChaCha,
+  Holon.ChaCha.Random,
+  Holon.ChaCha.Cipher,
+  Holon.ChaCha.AEAD,
+  Holon.Poly1305;
 
 var
   Passed, Failed: Integer;

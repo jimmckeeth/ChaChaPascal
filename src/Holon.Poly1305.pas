@@ -1,4 +1,4 @@
-unit Holon.Poly1305;
+﻿unit Holon.Poly1305;
 
 { ChaChaPascal - Poly1305 one-time authenticator (RFC 8439 section 2.5).
 

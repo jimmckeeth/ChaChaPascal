@@ -18,3 +18,4 @@ backup/
 tests/Holon.ChaCha.Tests
 bench/Holon.ChaCha.Bench
 tests/vectors/.*.json
+bin/

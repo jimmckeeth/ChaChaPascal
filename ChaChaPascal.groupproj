@@ -1,0 +1,84 @@
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ProjectGuid>{34A5E261-DCA0-4254-9673-797832CB895B}</ProjectGuid>
+    </PropertyGroup>
+    <ItemGroup>
+        <Projects Include="pkgs\Holon.ChaCha.Runtime.dproj">
+            <Dependencies/>
+        </Projects>
+        <Projects Include="tests\Holon.ChaCha.Tests.dproj">
+            <Dependencies/>
+        </Projects>
+        <Projects Include="demos\cli\Holon.ChaCha.Demo.Cli.dproj">
+            <Dependencies/>
+        </Projects>
+        <Projects Include="demos\vcl\Holon.ChaCha.Demo.VCL.dproj">
+            <Dependencies/>
+        </Projects>
+        <Projects Include="demos\fmx\Holon.ChaCha.Demo.FMX.dproj">
+            <Dependencies/>
+        </Projects>
+    </ItemGroup>
+    <ProjectExtensions>
+        <Borland.Personality>Default.Personality.12</Borland.Personality>
+        <Borland.ProjectType/>
+        <BorlandProject>
+            <Default.Personality/>
+        </BorlandProject>
+    </ProjectExtensions>
+    <Target Name="Holon_ChaCha_Runtime">
+        <MSBuild Projects="pkgs\Holon.ChaCha.Runtime.dproj"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Runtime:Clean">
+        <MSBuild Projects="pkgs\Holon.ChaCha.Runtime.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Runtime:Make">
+        <MSBuild Projects="pkgs\Holon.ChaCha.Runtime.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Tests">
+        <MSBuild Projects="tests\Holon.ChaCha.Tests.dproj"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Tests:Clean">
+        <MSBuild Projects="tests\Holon.ChaCha.Tests.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Tests:Make">
+        <MSBuild Projects="tests\Holon.ChaCha.Tests.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_Cli">
+        <MSBuild Projects="demos\cli\Holon.ChaCha.Demo.Cli.dproj"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_Cli:Clean">
+        <MSBuild Projects="demos\cli\Holon.ChaCha.Demo.Cli.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_Cli:Make">
+        <MSBuild Projects="demos\cli\Holon.ChaCha.Demo.Cli.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_VCL">
+        <MSBuild Projects="demos\vcl\Holon.ChaCha.Demo.VCL.dproj"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_VCL:Clean">
+        <MSBuild Projects="demos\vcl\Holon.ChaCha.Demo.VCL.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_VCL:Make">
+        <MSBuild Projects="demos\vcl\Holon.ChaCha.Demo.VCL.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_FMX">
+        <MSBuild Projects="demos\fmx\Holon.ChaCha.Demo.FMX.dproj"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_FMX:Clean">
+        <MSBuild Projects="demos\fmx\Holon.ChaCha.Demo.FMX.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="Holon_ChaCha_Demo_FMX:Make">
+        <MSBuild Projects="demos\fmx\Holon.ChaCha.Demo.FMX.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Build">
+        <CallTarget Targets="Holon_ChaCha_Runtime;Holon_ChaCha_Tests;Holon_ChaCha_Demo_Cli;Holon_ChaCha_Demo_VCL;Holon_ChaCha_Demo_FMX"/>
+    </Target>
+    <Target Name="Clean">
+        <CallTarget Targets="Holon_ChaCha_Runtime:Clean;Holon_ChaCha_Tests:Clean;Holon_ChaCha_Demo_Cli:Clean;Holon_ChaCha_Demo_VCL:Clean;Holon_ChaCha_Demo_FMX:Clean"/>
+    </Target>
+    <Target Name="Make">
+        <CallTarget Targets="Holon_ChaCha_Runtime:Make;Holon_ChaCha_Tests:Make;Holon_ChaCha_Demo_Cli:Make;Holon_ChaCha_Demo_VCL:Make;Holon_ChaCha_Demo_FMX:Make"/>
+    </Target>
+    <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
+</Project>
