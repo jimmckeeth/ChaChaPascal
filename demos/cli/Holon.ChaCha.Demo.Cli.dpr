@@ -12,8 +12,6 @@ uses
   Holon.ChaCha.AEAD,
   Holon.Poly1305;
 
-var
-  ChaCha: TChaChaRandom
 begin
   try
 

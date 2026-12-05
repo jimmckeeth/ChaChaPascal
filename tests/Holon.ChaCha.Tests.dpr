@@ -869,12 +869,18 @@ begin
   WriteLn(Format('%-44s %6d checks', [Title, Passed + Failed - Before]));
 end;
 
+  Candidate := ExePath + '..\..\..\tests\vectors';
+  if DirectoryExists(Candidate) then
+    Exit(Candidate);
+  Result := ExePath + 'vectors';
+end;
+
 procedure RunAll;
 begin
   if ParamCount >= 1 then
     VectorDir := ParamStr(1)
   else
-    VectorDir := ExtractFilePath(ParamStr(0)) + 'vectors';
+    VectorDir := DefaultVectorDir;
   WriteLn('ChaChaPascal tests - active kernel: ', ChaChaActiveKernelName);
   try
     Section('KAT ChaCha (RFC 8439, XChaCha, Strombergson)', 'kat_chacha.txt', 'stream', CheckStream);
