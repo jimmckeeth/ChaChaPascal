@@ -1,5 +1,7 @@
 # ChaChaPascal
 
+Related projects: [DelphiCSPRNG](https://github.com/jimmckeeth/DelphiCSPRNG) | [prng-pascal](https://github.com/jimmckeeth/prng-pascal)
+
 ChaCha stream cipher, Poly1305, ChaCha20-Poly1305 / XChaCha20-Poly1305 AEAD and
 a ChaCha-based CSPRNG for Object Pascal (Delphi XE2+ and Free Pascal 3.2+).
 ChaCha was designed by Daniel J. Bernstein (<https://cr.yp.to/chacha.html>).
